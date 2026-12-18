@@ -47,7 +47,7 @@ select,button,a.btn{padding:4px 8px;font-size:14px}
 #side{width:100%;flex:1;min-height:0;border-right:0;border-top:1px solid var(--bd)}}
 </style></head><body>
 <header><a class="brand" href="/"><img class="lg-d" src="/brand/logo-dark.svg" alt="vewins"><img class="lg-l" src="/brand/logo-light.svg" alt=""><span>Dashcam map</span></a>
-<select id="date"></select><a class="btn" id="back" href="/">▦ Clips</a><button id="whole" type="button" hidden>Show whole day</button><small id="info"></small><button id="theme" type="button" title="Switch light / dark"></button></header>
+<select id="date"></select><a class="btn" id="back" href="/">▦ Clips</a><button id="whole" type="button" title="Back to the whole day">⤢ Whole day</button><small id="info"></small><button id="theme" type="button" title="Switch light / dark"></button></header>
 <div id="wrap"><div id="side"><div id="msg">Loading…</div></div><div id="map"></div></div>
 <dialog id="dlg"><video id="vid" controls autoplay playsinline></video>
 <div class="bar"><b id="vt"></b><span class="sp"></span><a id="sw" href="#"></a><a id="dl" download>Download</a><button id="x">Close</button></div>
@@ -65,7 +65,7 @@ const ct=c=>c.real?hm(c.real):c.time.slice(0,2)+':'+c.time.slice(2,4);
 const key=n=>{const x=R.exec(n);return x?x[2]+'-'+x[3]:null};
 const map=L.map('map',{preferCanvas:true}).setView([52,-1.5],6);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
-let layer=L.layerGroup().addTo(map), clips={}, day, journeys=[], target=null;
+let dayBounds=null, layer=L.layerGroup().addTo(map), clips={}, day, journeys=[], target=null;
 const q=()=>Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
 const setHash=o=>{location.hash=new URLSearchParams(o).toString()};
 
@@ -77,7 +77,7 @@ async function init(){
   const ok=(await Promise.all(ds.map(async d=>(await fetch(`/clips/${d}/gps.txt`,{method:'HEAD'}).then(r=>r.ok).catch(()=>false))&&await hasClips(d)))).map((v,i)=>v&&ds[i]).filter(Boolean);
   $('#date').innerHTML=ok.map(d=>`<option>${d}</option>`).join('');
   $('#date').onchange=()=>setHash({d:$('#date').value});
-  $('#whole').onclick=()=>setHash({d:day});
+  $('#whole').onclick=()=>showDay();
   addEventListener('hashchange',route);
   if(!ok.length){$('#msg').textContent='No days with GPS data yet.';return}
   route();
@@ -86,7 +86,7 @@ function route(){const h=q(); const d=h.d&&[...$('#date').options].some(o=>o.val
 
 async function load(d){
   $('#msg')&&($('#side').innerHTML='<div id="msg">Loading…</div>');
-  layer.clearLayers(); clips={}; journeys=[]; day=d; $('#back').href='/#'+d; $('#whole').hidden=!target;
+  layer.clearLayers(); clips={}; journeys=[]; day=d; $('#back').href='/#'+d;
   // clips on the NAS for that day
   const have=new Set((await (await j(`/clips/${d}/`)).json()).filter(e=>e.type==='directory').map(e=>e.name));
   for(const t of ['Normal','Parking','Event']){ if(!have.has(t))continue;
@@ -126,7 +126,8 @@ async function load(d){
   let ci=0; journeys.forEach(jn=>{jn.col=jn.stop?'#888':COL[ci++%COL.length]});
   draw(); sidebar();
   const hasT=target&&journeys.find(jn=>jn.clips.some(c=>c.k===target));
-  if(hasT)focusClip(target); else map.fitBounds(L.latLngBounds(pts.map(o=>o.p)),{padding:[30,30]});
+  dayBounds=L.latLngBounds(pts.map(o=>o.p));
+  if(hasT)focusClip(target); else map.fitBounds(dayBounds,{padding:[30,30]});
   $('#info').textContent=`${journeys.filter(x=>!x.stop).length} journeys, ${Object.keys(clips).length} clips`;
 }
 
@@ -181,9 +182,14 @@ function sidebar(){
     const n=jn.clips.filter(c=>clips[c.k]).length;
     e.innerHTML=jn.stop?`<i></i><div><b>Stopped ${hm(jn.t0)}–${hm(jn.t1)}</b><span>${n} clips</span></div>`
       :`<i style="background:${jn.col}"></i><div><b>${hm(jn.t0)} → ${hm(jn.t1)}</b><span>${(jn.dist/1000).toFixed(1)} km · ${Math.max(1,Math.round((jn.t1-jn.t0)/60))} min · ${n} clips</span></div>`;
-    e.onclick=()=>{selJ(jn); map.fitBounds(L.latLngBounds(jn.pts.map(o=>o.p)),{padding:[40,40]})}; s.appendChild(e);
+    e.onclick=()=>{ if(e.classList.contains('sel')){showDay();return} selJ(jn); map.fitBounds(L.latLngBounds(jn.pts.map(o=>o.p)),{padding:[40,40]})}; s.appendChild(e);
     const cl=document.createElement('div'); cl.className='cl'; jn.cl=cl; s.appendChild(cl)});
 }
+// back to the overview of the whole day: nothing selected, all journeys zoomed into view
+function showDay(){ if(!dayBounds)return; map.closePopup();
+  journeys.forEach(x=>{x.el&&x.el.classList.remove('sel'); x.cl&&x.cl.classList.remove('open'); if(x.line)x.line.setStyle({weight:4,opacity:.85})});
+  document.querySelectorAll('.ci.hl').forEach(x=>x.classList.remove('hl'));
+  map.fitBounds(dayBounds,{padding:[30,30]}); $('#side').scrollTop=0; target=null; history.replaceState(null,'','#d='+day)}
 function fillClips(jn){ if(jn.filled)return; jn.filled=true;
   const own=jn.clips.map(c=>clips[c.k]).filter(Boolean);
   if(!own.length){jn.cl.innerHTML='<small style="grid-column:1/3;padding:4px">No clips from this journey are on the NAS.</small>';return}
