@@ -18,7 +18,7 @@ header{z-index:1000;background:var(--hbg);backdrop-filter:blur(8px);padding:10px
 .brand span{color:var(--mut);font-size:13px;border-left:1px solid var(--bd);padding-left:10px}
 select,button,a.btn{font:inherit;color:var(--fg);background:var(--selbg);border:1px solid var(--bd);border-radius:var(--vw-radius);padding:6px 10px;text-decoration:none;cursor:pointer}
 select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-#theme{margin-left:auto}
+#unit{margin-left:auto}
 small{color:var(--mut)}
 #wrap{flex:1;display:flex;min-height:0}
 #side{width:310px;overflow:auto;border-right:1px solid var(--bd);padding:8px;background:var(--cardbg)}
@@ -47,7 +47,7 @@ select,button,a.btn{padding:4px 8px;font-size:14px}
 #side{width:100%;flex:1;min-height:0;border-right:0;border-top:1px solid var(--bd)}}
 </style></head><body>
 <header><a class="brand" href="/"><img class="lg-d" src="/brand/logo-dark.svg" alt="vewins"><img class="lg-l" src="/brand/logo-light.svg" alt=""><span>Dashcam map</span></a>
-<select id="date"></select><a class="btn" id="back" href="/">▦ Clips</a><button id="whole" type="button" title="Back to the whole day">⤢ Whole day</button><small id="info"></small><button id="theme" type="button" title="Switch light / dark"></button></header>
+<select id="date"></select><a class="btn" id="back" href="/">▦ Clips</a><button id="whole" type="button" title="Back to the whole day">⤢ Whole day</button><small id="info"></small><button id="unit" type="button" title="Switch miles / kilometres"></button><button id="theme" type="button" title="Switch light / dark"></button></header>
 <div id="wrap"><div id="side"><div id="msg">Loading…</div></div><div id="map"></div></div>
 <dialog id="dlg"><video id="vid" controls autoplay playsinline></video>
 <div class="bar"><b id="vt"></b><span class="sp"></span><a id="sw" href="#"></a><a id="dl" download>Download</a><button id="x">Close</button></div>
@@ -61,6 +61,8 @@ const hav=(a,b)=>{const r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.s
 const hm=t=>new Date(t*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
 // The GPS log's unix timestamps are 8 h behind the camera's wall clock (the camera writes them as if it were in UTC+8), while the
 // clip file names carry the correct local time. So every fix gets a wall-clock time (lt) = ts + the whole-quarter-hour offset to its clip name.
+let miles=true; try{miles=localStorage.getItem('vw-unit')!=='km'}catch(e){}     // miles by default (UK); choice is remembered
+const fmtD=m=>miles?(m/1609.344).toFixed(1)+' mi':(m/1000).toFixed(1)+' km';
 const ct=c=>c.real?hm(c.real):c.time.slice(0,2)+':'+c.time.slice(2,4);
 const key=n=>{const x=R.exec(n);return x?x[2]+'-'+x[3]:null};
 const map=L.map('map',{preferCanvas:true}).setView([52,-1.5],6);
@@ -181,7 +183,7 @@ function sidebar(){
   journeys.forEach((jn,i)=>{const e=document.createElement('div'); e.className='j'+(jn.stop?' park':''); jn.el=e;
     const n=jn.clips.filter(c=>clips[c.k]).length;
     e.innerHTML=jn.stop?`<i></i><div><b>Stopped ${hm(jn.t0)}–${hm(jn.t1)}</b><span>${n} clips</span></div>`
-      :`<i style="background:${jn.col}"></i><div><b>${hm(jn.t0)} → ${hm(jn.t1)}</b><span>${(jn.dist/1000).toFixed(1)} km · ${Math.max(1,Math.round((jn.t1-jn.t0)/60))} min · ${n} clips</span></div>`;
+      :`<i style="background:${jn.col}"></i><div><b>${hm(jn.t0)} → ${hm(jn.t1)}</b><span><span class="dd" data-m="${jn.dist}">${fmtD(jn.dist)}</span> · ${Math.max(1,Math.round((jn.t1-jn.t0)/60))} min · ${n} clips</span></div>`;
     e.onclick=()=>{ if(e.classList.contains('sel')){showDay();return} selJ(jn); map.fitBounds(L.latLngBounds(jn.pts.map(o=>o.p)),{padding:[40,40]})}; s.appendChild(e);
     const cl=document.createElement('div'); cl.className='cl'; jn.cl=cl; s.appendChild(cl)});
 }
@@ -209,6 +211,8 @@ function play(c,s){
   if(!$('#dlg').open) $('#dlg').showModal();
 }
 $('#x').onclick=()=>$('#dlg').close(); $('#dlg').onclose=()=>{$('#vid').pause();$('#vid').removeAttribute('src')};
+function paintUnit(){$('#unit').textContent=miles?'mi → km':'km → mi'; document.querySelectorAll('.dd').forEach(e=>e.textContent=fmtD(+e.dataset.m))}
+$('#unit').onclick=()=>{miles=!miles; try{localStorage.setItem('vw-unit',miles?'mi':'km')}catch(e){} paintUnit()}; paintUnit();
 const setTheme=t=>{document.documentElement.dataset.theme=t;try{localStorage.setItem('vw-theme',t)}catch(e){}paintTheme()};
 function paintTheme(){const t=document.documentElement.dataset.theme;$('#theme').textContent=t==='light'?'🌙 Dark':'☀ Light';$('#tc').content=t==='light'?'#f4f6fb':'#070b16'}
 $('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); paintTheme();
