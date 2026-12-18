@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashcam Map</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#070b16" id="tc">
+<script>try{var t=localStorage.getItem('vw-theme');document.documentElement.dataset.theme=(t==='light'||t==='dark')?t:(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch(e){document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="/brand/tokens.css">
+<link rel="stylesheet" href="/vendor/leaflet.css">
+<style>
+:root{--hbg:rgba(7,11,22,.78);--cardbg:rgba(14,22,40,.92);--selbg:rgba(20,32,58,.85);--onacc:#04111f;--dlgbg:var(--vw-space-925)}
+:root[data-theme=light]{--hbg:rgba(244,246,251,.88);--cardbg:#fff;--selbg:#fff;--onacc:#fff;--dlgbg:#fff}
+:root{--bg:var(--vw-bg);--fg:var(--vw-text);--mut:var(--vw-text-muted);--acc:var(--vw-accent);--bd:var(--vw-border)}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;color:var(--fg);font:15px var(--vw-font-sans);background:var(--vw-bg);display:flex;flex-direction:column}
+header{z-index:1000;background:var(--hbg);backdrop-filter:blur(8px);padding:10px 16px;border-bottom:1px solid var(--bd);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.brand{text-decoration:none;display:flex;align-items:center;gap:10px;margin-right:6px}.brand img{height:30px;display:block}.brand .lg-l{display:none}:root[data-theme=light] .brand .lg-l{display:block}:root[data-theme=light] .brand .lg-d{display:none}
+.brand span{color:var(--mut);font-size:13px;border-left:1px solid var(--bd);padding-left:10px}
+select,button,a.btn{font:inherit;color:var(--fg);background:var(--selbg);border:1px solid var(--bd);border-radius:var(--vw-radius);padding:6px 10px;text-decoration:none;cursor:pointer}
+select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#theme{margin-left:auto}
+small{color:var(--mut)}
+#wrap{flex:1;display:flex;min-height:0}
+#side{width:310px;overflow:auto;border-right:1px solid var(--bd);padding:8px;background:var(--cardbg)}
+#map{flex:1;min-width:0}
+:root[data-theme=dark] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
+.j{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--bd);border-radius:8px;margin-bottom:6px;cursor:pointer}
+.j:hover,.j.sel{border-color:var(--acc)}.j i{width:12px;height:12px;border-radius:50%;flex:none;margin-top:3px}
+.j b{display:block}.j span{color:var(--mut);font-size:12px}
+.cl{display:none;grid-template-columns:1fr 1fr;gap:6px;margin:-2px 0 8px}.cl.open{display:grid}
+.ci{border:1px solid var(--bd);border-radius:6px;overflow:hidden;font-size:12px}.ci img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#0003;cursor:pointer}
+.ci div{display:flex;justify-content:space-between;padding:3px 6px;gap:4px}.ci a{color:var(--acc);cursor:pointer}.ci.hl{border-color:var(--acc)}
+.tg{font-size:10px;border-radius:3px;padding:0 4px;color:#fff}.tg.Event{background:#dc2626}.tg.Parking{background:#d97706}
+.park{opacity:.75}.park i{background:#888!important}
+.pop img{width:200px;display:block;border-radius:6px;cursor:pointer;margin-bottom:4px}
+.pop a{color:var(--acc);cursor:pointer}
+dialog{border:1px solid var(--bd);border-radius:12px;padding:0;max-width:96vw;background:var(--dlgbg);color:var(--fg)}
+dialog::backdrop{background:#000a}dialog video{display:block;max-width:96vw;max-height:80vh;background:#000}
+.bar{display:flex;gap:8px;padding:8px;align-items:center;font-size:13px}.bar a{color:var(--acc)}.sp{flex:1}
+#msg{padding:12px;color:var(--mut)}
+@media(max-width:700px){
+body{height:100vh;height:100dvh}
+header{padding:6px 10px;gap:6px}.brand img{height:24px}.brand span{display:none}
+select,button,a.btn{padding:4px 8px;font-size:14px}
+#wrap{flex-direction:column}
+#map{flex:none;width:100%;height:36vh;height:36dvh;min-height:200px}
+#side{width:100%;flex:1;min-height:0;border-right:0;border-top:1px solid var(--bd)}}
+</style></head><body>
+<header><a class="brand" href="/"><img class="lg-d" src="/brand/logo-dark.svg" alt="vewins"><img class="lg-l" src="/brand/logo-light.svg" alt=""><span>Dashcam map</span></a>
+<select id="date"></select><a class="btn" id="back" href="/">▦ Clips</a><button id="whole" type="button" hidden>Show whole day</button><small id="info"></small><button id="theme" type="button" title="Switch light / dark"></button></header>
+<div id="wrap"><div id="side"><div id="msg">Loading…</div></div><div id="map"></div></div>
+<dialog id="dlg"><video id="vid" controls autoplay playsinline></video>
+<div class="bar"><b id="vt"></b><span class="sp"></span><a id="sw" href="#"></a><a id="dl" download>Download</a><button id="x">Close</button></div>
+<div class="bar"><small>Clips are H.265 (HEVC). If the picture stays black, use Safari/Edge/the HA app, or Download and open in VLC.</small></div></dialog>
+<script src="/vendor/leaflet.js"></script>
+<script>
+const $=s=>document.querySelector(s), j=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r});
+const R=/^(NO|PA|EV)(\d{8})-(\d{6})-(\d{6})([FR])\.MP4$/i;
+const COL=['#38bdf8','#f59e0b','#34d399','#f472b6','#a78bfa','#fb7185','#facc15','#2dd4bf'];
+const hav=(a,b)=>{const r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
+const hm=t=>new Date(t*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
+// The GPS log's unix timestamps are 8 h behind the camera's wall clock (the camera writes them as if it were in UTC+8), while the
+// clip file names carry the correct local time. So every fix gets a wall-clock time (lt) = ts + the whole-quarter-hour offset to its clip name.
+const ct=c=>c.real?hm(c.real):c.time.slice(0,2)+':'+c.time.slice(2,4);
+const key=n=>{const x=R.exec(n);return x?x[2]+'-'+x[3]:null};
+const map=L.map('map',{preferCanvas:true}).setView([52,-1.5],6);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+let layer=L.layerGroup().addTo(map), clips={}, day, journeys=[], target=null;
+const q=()=>Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+const setHash=o=>{location.hash=new URLSearchParams(o).toString()};
+
+async function init(){
+  const ds=(await (await j('/clips/')).json()).filter(e=>e.type==='directory'&&/^\d{4}-\d\d-\d\d$/.test(e.name)).map(e=>e.name).sort().reverse();
+  // only days that have a gps.txt are worth listing
+  const ok=(await Promise.all(ds.map(d=>fetch(`/clips/${d}/gps.txt`,{method:'HEAD'}).then(r=>r.ok).catch(()=>false)))).map((v,i)=>v&&ds[i]).filter(Boolean);
+  $('#date').innerHTML=ok.map(d=>`<option>${d}</option>`).join('');
+  $('#date').onchange=()=>setHash({d:$('#date').value});
+  $('#whole').onclick=()=>setHash({d:day});
+  addEventListener('hashchange',route);
+  if(!ok.length){$('#msg').textContent='No days with GPS data yet.';return}
+  route();
+}
+function route(){const h=q(); const d=h.d&&[...$('#date').options].some(o=>o.value===h.d)?h.d:$('#date').options[0].value; $('#date').value=d; target=h.c||null; load(d)}
+
+async function load(d){
+  $('#msg')&&($('#side').innerHTML='<div id="msg">Loading…</div>');
+  layer.clearLayers(); clips={}; journeys=[]; day=d; $('#back').href='/#'+d; $('#whole').hidden=!target;
+  // clips on the NAS for that day
+  const have=new Set((await (await j(`/clips/${d}/`)).json()).filter(e=>e.type==='directory').map(e=>e.name));
+  for(const t of ['Normal','Parking','Event']){ if(!have.has(t))continue;
+    for(const f of await (await j(`/clips/${d}/${t}/`)).json()){const x=R.exec(f.name); if(!x)continue;
+      const k=x[2]+'-'+x[3], c=clips[k]||(clips[k]={type:t,key:k,time:x[3],date:d}); c[x[5].toUpperCase()]=f.name}}
+  const txt=await (await j(`/clips/${d}/gps.txt`)).text();
+  const pts=[];
+  for(const ln of txt.split('\n')){const f=ln.split(','); if(f.length<10||f[1]!=='A')continue;
+    const la=+f[2],lo=+f[3],ts=+f[0],k=key(f[9]); if(!k||!ts||!la||!lo||Math.abs(la)>90)continue;
+    if(pts.length&&pts[pts.length-1].ts===ts)continue;
+    const nm=/(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/.exec(k), ne=Date.UTC(+nm[1],+nm[2]-1,+nm[3],+nm[4],+nm[5],+nm[6])/1000;
+    pts.push({ts,lt:ts+Math.round((ne-ts)/900)*900,p:[la,lo],k})}
+  if(!pts.length){$('#side').innerHTML='<div id="msg">No valid GPS fixes for this day.</div>';return}
+  // per clip: its fixes, whether it moved (more than 40 m from its first fix, like the sync script)
+  const byClip=new Map();
+  for(const o of pts){let c=byClip.get(o.k); if(!c)byClip.set(o.k,c={k:o.k,pts:[],max:0}); c.pts.push(o); c.max=Math.max(c.max,hav(c.pts[0].p,o.p))}
+  const list=[...byClip.values()].sort((a,b)=>a.pts[0].ts-b.pts[0].ts);
+  list.forEach((c,i)=>c.mov=c.max>40); list.forEach((c,i)=>{c.mv2=c.mov||(list[i-1]&&list[i-1].mov)||(list[i+1]&&list[i+1].mov)});
+  for(const c of list){const nc=clips[c.k]; if(nc)nc.real=c.pts[0].lt}
+  // journeys = runs of moving clips with no big time gap; everything else is "stopped"
+  let cur=null;
+  const flush=()=>{if(cur){journeys.push(cur);cur=null}};
+  for(const c of list){
+    const gap=cur&&c.pts[0].ts-cur.clips[cur.clips.length-1].pts.slice(-1)[0].ts>240;
+    if(gap||(cur&&cur.stop===c.mv2))flush();          // state changed (moving <-> stopped) or a time gap: new segment
+    if(!cur)cur={clips:[],stop:!c.mv2};
+    cur.clips.push(c)
+  }
+  flush();
+  for(const jn of journeys){
+    jn.pts=jn.clips.flatMap(c=>c.pts); jn.t0=jn.pts[0].lt; jn.t1=jn.pts[jn.pts.length-1].lt;
+    jn.dist=0; for(let i=1;i<jn.pts.length;i++){const s=hav(jn.pts[i-1].p,jn.pts[i].p); if(s<500)jn.dist+=s}
+  }
+  let ci=0; journeys.forEach(jn=>{jn.col=jn.stop?'#888':COL[ci++%COL.length]});
+  draw(); sidebar();
+  const hasT=target&&journeys.find(jn=>jn.clips.some(c=>c.k===target));
+  if(hasT)focusClip(target); else map.fitBounds(L.latLngBounds(pts.map(o=>o.p)),{padding:[30,30]});
+  $('#info').textContent=`${journeys.filter(x=>!x.stop).length} journeys, ${Object.keys(clips).length} clips`;
+}
+
+function draw(){
+  for(const jn of journeys){
+    jn.layer=L.layerGroup().addTo(layer);
+    if(jn.stop){ const m=jn.pts[0].p;
+      const mk=L.circleMarker(m,{radius:7,color:'#666',weight:2,fillColor:'#aaa',fillOpacity:.8}).addTo(jn.layer);
+      mk.bindPopup(()=>popStop(jn)); continue }
+    // thin the line: skip fixes closer than 8 m
+    const line=[]; let last=null; for(const o of jn.pts){ if(!last||hav(last,o.p)>8){line.push(o.p);last=o.p} }
+    jn.line=L.polyline(line,{color:jn.col,weight:4,opacity:.85}).addTo(jn.layer);
+    // a wide invisible copy of the line makes it easy to hit with a finger; clicking either shows the clips for that stretch
+    const hit=L.polyline(line,{color:'#000',weight:26,opacity:0}).addTo(jn.layer);
+    for(const l of [jn.line,hit]) l.on('click',ev=>{L.DomEvent.stopPropagation(ev); clickLine(jn,ev.latlng)});
+    // one marker per clip that is on the NAS, at its first fix
+    for(const c of jn.clips){ const nc=clips[c.k]; if(!nc)continue; nc.pos=c.pts[0].p; nc.jn=jn;
+      const mk=L.circleMarker(c.pts[0].p,{radius:6,color:'#fff',weight:2,fillColor:nc.type==='Event'?'#dc2626':nc.type==='Parking'?'#d97706':jn.col,fillOpacity:1}).addTo(jn.layer);
+      nc.mk=mk; mk.on('click',ev=>{L.DomEvent.stopPropagation(ev); showClip(nc,nc.pos)}) }
+    const s=L.circleMarker(jn.pts[0].p,{radius:9,color:'#16a34a',weight:3,fill:false}).addTo(jn.layer); s.bindTooltip('Start '+hm(jn.t0));
+    const e=L.circleMarker(jn.pts[jn.pts.length-1].p,{radius:9,color:'#dc2626',weight:3,fill:false}).addTo(jn.layer); e.bindTooltip('End '+hm(jn.t1));
+  }
+}
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const thumb=(c,s)=>`/thumbs/${c.date}/${c.type}/${c[s].replace('.MP4','.jpg')}`;
+function popClip(c){const s=c.F?'F':'R', d=document.createElement('div'); d.className='pop';
+  const own=c.jn?c.jn.clips.map(x=>clips[x.k]).filter(Boolean):[], i=own.indexOf(c);
+  d.innerHTML=`<img src="${thumb(c,s)}" alt=""><b>${ct(c)}</b> · ${c.type}<br><a data-p="1">▶ Play</a>${c.F&&c.R?' · <a data-s="R">rear</a>':''}`
+    +(i>=0?`<br><small>clip ${i+1} of ${own.length} on this journey</small><br><a data-n="-1">◀ earlier</a> · <a data-n="1">later ▶</a>`:'');
+  d.querySelectorAll('a').forEach(a=>a.onclick=()=>{ if(a.dataset.n){const n=own[i+ +a.dataset.n]; if(n)showClip(n,n.pos)} else play(c,a.dataset.s||s)});
+  d.querySelector('img').onclick=()=>play(c,s); return d}
+// the clip whose track passes nearest the clicked point on a journey line (only clips that are on the NAS)
+function clickLine(jn,ll){let best=null,bd=1e9;
+  for(const c of jn.clips){ if(!clips[c.k])continue; for(const o of c.pts){const dd=hav([ll.lat,ll.lng],o.p); if(dd<bd){bd=dd;best=c.k}}}
+  if(best)showClip(clips[best],ll)}
+let hlLine=null;
+function showClip(c,ll){const jn=c.jn; if(!jn)return; selJ(jn);
+  L.popup({autoPan:true,maxWidth:230}).setLatLng(ll||c.pos).setContent(popClip(c)).openOn(map);
+  if(hlLine)hlLine.remove(); const cp=jn.clips.find(x=>x.k===c.k), pl=cp.pts.map(o=>o.p);
+  hlLine=L.layerGroup([L.polyline(pl,{color:'#fff',weight:10,opacity:.9,interactive:false}),L.polyline(pl,{color:jn.col,weight:6,interactive:false})]).addTo(map);
+  document.querySelectorAll('.ci.hl').forEach(x=>x.classList.remove('hl')); if(c.ci){c.ci.classList.add('hl'); c.ci.scrollIntoView({block:'nearest'})}}
+map.on('popupclose',()=>{if(hlLine){hlLine.remove();hlLine=null}});
+function popStop(jn){const d=document.createElement('div'); d.className='pop';
+  const own=jn.clips.map(c=>clips[c.k]).filter(Boolean);
+  d.innerHTML=`<b>Stopped ${hm(jn.t0)}–${hm(jn.t1)}</b><br>${own.length} clip${own.length===1?'':'s'} recorded here<br>`;
+  const a=document.createElement('a'); a.textContent='Show in clip list'; a.href='/#'+day; d.appendChild(a);
+  if(own.length){ own.slice(0,6).forEach(c=>{const b=document.createElement('div'); b.innerHTML=`<a>▶ ${ct(c)} ${c.type}</a>`; b.firstChild.onclick=()=>play(c,c.F?'F':'R'); d.appendChild(b)}); }
+  return d}
+function sidebar(){
+  const s=$('#side'); s.innerHTML='';
+  journeys.forEach((jn,i)=>{const e=document.createElement('div'); e.className='j'+(jn.stop?' park':''); jn.el=e;
+    const n=jn.clips.filter(c=>clips[c.k]).length;
+    e.innerHTML=jn.stop?`<i></i><div><b>Stopped ${hm(jn.t0)}–${hm(jn.t1)}</b><span>${n} clips</span></div>`
+      :`<i style="background:${jn.col}"></i><div><b>${hm(jn.t0)} → ${hm(jn.t1)}</b><span>${(jn.dist/1000).toFixed(1)} km · ${Math.max(1,Math.round((jn.t1-jn.t0)/60))} min · ${n} clips</span></div>`;
+    e.onclick=()=>{selJ(jn); map.fitBounds(L.latLngBounds(jn.pts.map(o=>o.p)),{padding:[40,40]})}; s.appendChild(e);
+    const cl=document.createElement('div'); cl.className='cl'; jn.cl=cl; s.appendChild(cl)});
+}
+function fillClips(jn){ if(jn.filled)return; jn.filled=true;
+  const own=jn.clips.map(c=>clips[c.k]).filter(Boolean);
+  if(!own.length){jn.cl.innerHTML='<small style="grid-column:1/3;padding:4px">No clips from this journey are on the NAS.</small>';return}
+  for(const c of own){const sd=c.F?'F':'R',t=c.time,d=document.createElement('div'); d.className='ci'; c.ci=d;
+    d.innerHTML=`<img loading="lazy" src="${thumb(c,sd)}" alt="" onerror="this.style.opacity=.25"><div><b>${ct(c)}</b>${c.type!=='Normal'?`<span class="tg ${c.type}">${c.type}</span>`:''}<a title="Show on map">📍</a></div>`;
+    d.querySelector('img').onclick=()=>play(c,sd);
+    d.querySelector('a').onclick=()=>{if(c.mk){map.setView(c.pos,Math.max(map.getZoom(),16)); showClip(c,c.pos)}};
+    jn.cl.appendChild(d)}}
+function selJ(jn){journeys.forEach(x=>{x.el&&x.el.classList.toggle('sel',x===jn); if(x.cl)x.cl.classList.toggle('open',x===jn); if(x===jn)fillClips(x); if(x.line)x.line.setStyle({weight:x===jn?7:4,opacity:x===jn?1:.5}); if(x===jn&&x.line)x.line.bringToFront()}); jn.el&&jn.el.scrollIntoView({block:'nearest'})}
+function focusClip(k){const c=clips[k]; const jn=c&&c.jn; if(!jn)return; selJ(jn);
+  const cp=jn.clips.find(x=>x.k===k); map.fitBounds(L.latLngBounds(cp.pts.map(o=>o.p)).pad(1.5),{maxZoom:17});
+  showClip(c,c.pos)}
+function play(c,s){
+  const u=`/clips/${c.date}/${c.type}/${c[s]}`, o=s==='F'?'R':'F';
+  $('#vid').src=u; $('#vt').textContent=`${c.date} ${ct(c)} ${c.type} (${s==='F'?'front':'rear'})`;
+  $('#dl').href=u; $('#sw').textContent=c[o]?`Show ${o==='F'?'front':'rear'}`:''; $('#sw').onclick=ev=>{ev.preventDefault(); if(c[o]) play(c,o)};
+  if(!$('#dlg').open) $('#dlg').showModal();
+}
+$('#x').onclick=()=>$('#dlg').close(); $('#dlg').onclose=()=>{$('#vid').pause();$('#vid').removeAttribute('src')};
+const setTheme=t=>{document.documentElement.dataset.theme=t;try{localStorage.setItem('vw-theme',t)}catch(e){}paintTheme()};
+function paintTheme(){const t=document.documentElement.dataset.theme;$('#theme').textContent=t==='light'?'🌙 Dark':'☀ Light';$('#tc').content=t==='light'?'#f4f6fb':'#070b16'}
+$('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); paintTheme();
+init().catch(e=>{$('#side').innerHTML='<div id="msg">Failed: '+esc(String(e))+'</div>'});
+</script></body></html>

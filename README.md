@@ -20,6 +20,19 @@ mkdir -p "$DATA_DIR/thumbs" && docker compose up -d           # then open http:/
 `PORT`, `BIND` (for example `192.168.1.10` to listen on one interface only), `PUID`/`PGID` (must be able to read the
 clips and write `DATA_DIR/thumbs`) are optional. A day can be linked directly: `http://host:8230/#2026-10-01`.
 
+## Map
+
+`www/map.html` (linked from the header and from a 📍 on each clip card) shows a day's journeys on an OpenStreetMap map
+(Leaflet, bundled in `www/vendor/`; the browser fetches map tiles from tile.openstreetmap.org). It needs a
+`YYYY-MM-DD/gps.txt` next to the clip folders, which 70mai-dashcam-sync writes (raw lines of the camera's GPS log:
+`unix_time,A,lat,lon,...,clip name,...`). Days without that file have no map.
+
+- Journeys are runs of clips where the car moved; stretches where it stood still appear as one grey "Stopped" marker.
+- Click a journey in the sidebar to list its clips with thumbnails; click anywhere on the route to see the clip recorded
+  there (with earlier/later buttons); click a clip dot or thumbnail to play it.
+- The camera writes its GPS timestamps 8 hours behind its wall clock, so times are taken from the clip file names.
+- Layout works on phones (map on top, list below). Link to a day or clip: `map.html#d=2026-12-17&c=20261217-180057`.
+
 ## Playback
 
 70mai clips are H.265 (HEVC). Safari, Edge and the Home Assistant companion apps play them; Chrome depends on your

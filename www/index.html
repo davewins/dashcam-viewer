@@ -16,6 +16,8 @@ header{position:sticky;top:0;z-index:5;background:var(--hbg);backdrop-filter:blu
 .brand{text-decoration:none;display:flex;align-items:center;gap:10px;margin-right:6px}.brand img{height:30px;display:block}.brand .lg-l{display:none}:root[data-theme=light] .brand .lg-l{display:block}:root[data-theme=light] .brand .lg-d{display:none}
 #theme{padding:6px 10px;margin-left:auto}
 .brand span{color:var(--mut);font-size:13px;border-left:1px solid var(--bd);padding-left:10px}
+a.btn{font:inherit;color:var(--fg);background:var(--selbg);border:1px solid var(--bd);border-radius:var(--vw-radius);padding:6px 10px;text-decoration:none}
+.pin{color:var(--acc);text-decoration:none;font-size:12px}
 select,button{font:inherit;color:var(--fg);background:var(--selbg);border:1px solid var(--bd);border-radius:var(--vw-radius);padding:6px 10px}
 select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 button.on{background:var(--acc);border-color:var(--acc);color:var(--onacc);font-weight:600}
@@ -32,14 +34,14 @@ dialog::backdrop{background:#000a}dialog video{display:block;max-width:96vw;max-
 .bar{display:flex;gap:8px;padding:8px;align-items:center;font-size:13px}.bar a{color:var(--acc)}.sp{flex:1}
 small{color:var(--mut)}
 </style></head><body>
-<header><a class="brand" href="/"><img class="lg-d" src="/brand/logo-dark.svg" alt="vewins"><img class="lg-l" src="/brand/logo-light.svg" alt=""><span>Dashcam</span></a><select id="date"></select><span id="types"></span><small id="count"></small><small>⚠ = event clips, ● = parking clips on that date</small><button id="theme" type="button" title="Switch light / dark"></button></header>
+<header><a class="brand" href="/"><img class="lg-d" src="/brand/logo-dark.svg" alt="vewins"><img class="lg-l" src="/brand/logo-light.svg" alt=""><span>Dashcam</span></a><select id="date"></select><a class="btn" id="maplink" href="/map.html" style="display:none">🗺 Map</a><span id="types"></span><small id="count"></small><small>⚠ = event clips, ● = parking clips on that date</small><button id="theme" type="button" title="Switch light / dark"></button></header>
 <main id="grid"></main><div id="empty" hidden>No clips for this selection.</div>
 <dialog id="dlg"><video id="vid" controls autoplay playsinline></video>
 <div class="bar"><b id="vt"></b><span class="sp"></span><a id="sw" href="#"></a><a id="dl" download>Download</a><button id="x">Close</button></div>
 <div class="bar"><small>Clips are H.265 (HEVC). If the picture stays black, use Safari/Edge/the HA app, or Download and open in VLC.</small></div></dialog>
 <script>
 const R=/^(NO|PA|EV)(\d{8})-(\d{6})-(\d{6})([FR])\.MP4$/i;
-const $=s=>document.querySelector(s); let clips=[], filt=new Set(['Normal','Parking','Event']), view=[];
+const $=s=>document.querySelector(s); let hasGps=false, clips=[], filt=new Set(['Normal','Parking','Event']), view=[];
 const j=u=>fetch(u).then(r=>r.json());
 // which of Normal/Parking/Event exist for a date (listing the date folder avoids 404s for absent ones)
 const types=async d=>{try{return new Set((await j(`/clips/${d}/`)).filter(e=>e.type==='directory').map(e=>e.name))}catch(e){return new Set()}};
@@ -66,6 +68,8 @@ async function markDates(ds){
 }
 async function show(){
   const d=$('#date').value; location.hash=d; clips=[];
+  hasGps=await fetch(`/clips/${d}/gps.txt`,{method:'HEAD'}).then(r=>r.ok).catch(()=>false);
+  $('#maplink').style.display=hasGps?'':'none'; $('#maplink').href='/map.html#d='+d;
   const have=await types(d);
   for(const t of ['Normal','Parking','Event']){
     if(!have.has(t)) continue;
@@ -83,7 +87,7 @@ function render(){
   $('#empty').hidden=view.length>0;
   $('#grid').innerHTML=view.map((c,i)=>{const s=c.F?'F':'R',t=c.time;
     return `<div class="card"><img loading="lazy" data-i="${i}" data-s="${s}" src="/thumbs/${path(c,s).replace('.MP4','.jpg')}" onerror="this.style.opacity=.25" alt="">
-    <div class="meta"><b>${t.slice(0,2)}:${t.slice(2,4)}:${t.slice(4)}</b><span class="tag ${c.type}">${c.type}</span><span>${mb((c.F||c.R).size)}</span></div>
+    <div class="meta"><b>${t.slice(0,2)}:${t.slice(2,4)}:${t.slice(4)}</b><span class="tag ${c.type}">${c.type}</span><span>${hasGps?`<a class="pin" title="Show on map" href="/map.html#d=${c.date}&c=${c.date.replace(/-/g,'')}-${t}">📍</a> `:''}${mb((c.F||c.R).size)}</span></div>
     ${c.F&&c.R?`<div class="rear"><a data-i="${i}" data-s="R">▶ rear camera</a></div>`:''}</div>`}).join('');
 }
 function play(c,s){
