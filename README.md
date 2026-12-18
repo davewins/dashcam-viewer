@@ -27,6 +27,10 @@ clips and write `DATA_DIR/thumbs`) are optional. A day can be linked directly: `
 `YYYY-MM-DD/gps.txt` next to the clip folders, which 70mai-dashcam-sync writes (raw lines of the camera's GPS log:
 `unix_time,A,lat,lon,...,clip name,...`). Days without that file have no map.
 
+![Whole-day overview: each journey is a coloured route, listed with times and distance in the sidebar](docs/map-day-overview.png)
+
+![A selected journey: its clips are listed under it (thumbnails blurred here) and the route is drawn on the map](docs/map-journey-clips.png)
+
 - Journeys are runs of clips where the car moved; stretches where it stood still appear as one grey "Stopped" marker.
 - Click a journey in the sidebar to list its clips with thumbnails; click anywhere on the route to see the clip recorded
   there (with earlier/later buttons); click a clip dot or thumbnail to play it.
