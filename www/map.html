@@ -18,7 +18,7 @@ header{z-index:1000;background:var(--hbg);backdrop-filter:blur(8px);padding:10px
 .brand span{color:var(--mut);font-size:13px;border-left:1px solid var(--bd);padding-left:10px}
 select,button,a.btn{font:inherit;color:var(--fg);background:var(--selbg);border:1px solid var(--bd);border-radius:var(--vw-radius);padding:6px 10px;text-decoration:none;cursor:pointer}
 select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-#unit{margin-left:auto}
+#times{margin-left:auto}
 small{color:var(--mut)}
 #wrap{flex:1;display:flex;min-height:0}
 #side{width:310px;overflow:auto;border-right:1px solid var(--bd);padding:8px;background:var(--cardbg)}
@@ -45,9 +45,10 @@ select,button,a.btn{padding:4px 8px;font-size:14px}
 #wrap{flex-direction:column-reverse}
 #map{flex:none;width:100%;height:36vh;height:36dvh;min-height:200px}
 #side{width:100%;flex:1;min-height:0;border-right:0;border-top:1px solid var(--bd)}}
+.tt{background:rgba(255,255,255,.92);color:#111;border:1px solid #888;border-radius:4px;padding:1px 4px;font:600 11px system-ui;box-shadow:none}.tt:before{display:none}.tt.s{border-color:#16a34a;color:#166534}.tt.e{border-color:#dc2626;color:#991b1b}.tt.w{font-weight:500;opacity:.9}.wm i{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;border:2px solid #fff;box-sizing:border-box}.wm b{position:absolute;left:8px;top:-9px;background:rgba(255,255,255,.92);color:#111;border:2px solid #888;border-radius:4px;padding:0 4px;font:500 11px/14px system-ui;white-space:nowrap}
 </style></head><body>
 <header><a class="brand" href="/"><img class="lg-d" src="/brand/logo-dark.svg" alt="vewins"><img class="lg-l" src="/brand/logo-light.svg" alt=""><span>Dashcam map</span></a>
-<select id="date"></select><a class="btn" id="back" href="/">▦ Clips</a><button id="whole" type="button" title="Back to the whole day">⤢ Whole day</button><small id="info"></small><button id="unit" type="button" title="Switch miles / kilometres"></button><button id="theme" type="button" title="Switch light / dark"></button></header>
+<select id="date"></select><a class="btn" id="back" href="/">▦ Clips</a><button id="whole" type="button" title="Back to the whole day">⤢ Whole day</button><small id="info"></small><button id="times" type="button" title="Show or hide waypoint times on the routes">🕒 Times</button><button id="unit" type="button" title="Switch miles / kilometres"></button><button id="theme" type="button" title="Switch light / dark"></button></header>
 <div id="wrap"><div id="side"><div id="msg">Loading…</div></div><div id="map"></div></div>
 <dialog id="dlg"><video id="vid" controls autoplay playsinline></video>
 <div class="bar"><b id="vt"></b><span class="sp"></span><a id="sw" href="#"></a><a id="dl" download>Download</a><button id="x">Close</button></div>
@@ -58,6 +59,8 @@ const $=s=>document.querySelector(s), j=u=>fetch(u).then(r=>{if(!r.ok)throw new 
 const R=/^(NO|PA|EV)(\d{8})-(\d{6})-(\d{6})([FR])\.MP4$/i;
 const COL=['#38bdf8','#f59e0b','#34d399','#f472b6','#a78bfa','#fb7185','#facc15','#2dd4bf'];
 const hav=(a,b)=>{const r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
+let labels=[], showT=true; try{showT=localStorage.getItem('vw-times')!=='off'}catch(e){}
+function decl(){setTimeout(()=>declutter(),30)}
 const hm=t=>new Date(t*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
 // The GPS log's unix timestamps are 8 h behind the camera's wall clock (the camera writes them as if it were in UTC+8), while the
 // clip file names carry the correct local time. So every fix gets a wall-clock time (lt) = ts + the whole-quarter-hour offset to its clip name.
@@ -88,7 +91,7 @@ function route(){const h=q(); const d=h.d&&[...$('#date').options].some(o=>o.val
 
 async function load(d){
   $('#msg')&&($('#side').innerHTML='<div id="msg">Loading…</div>');
-  layer.clearLayers(); clips={}; journeys=[]; day=d; $('#back').href='/#'+d;
+  layer.clearLayers(); labels=[]; clips={}; journeys=[]; day=d; $('#back').href='/#'+d;
   // clips on the NAS for that day
   const have=new Set((await (await j(`/clips/${d}/`)).json()).filter(e=>e.type==='directory').map(e=>e.name));
   for(const t of ['Normal','Parking','Event']){ if(!have.has(t))continue;
@@ -126,7 +129,7 @@ async function load(d){
   journeys=journeys.filter(jn=>jn.clips.some(c=>clips[c.k]));
   if(!journeys.length){$('#side').innerHTML='<div id="msg">GPS data is in for this day, but none of its clips have been downloaded yet.</div>'; $('#info').textContent=''; return}
   let ci=0; journeys.forEach(jn=>{jn.col=jn.stop?'#888':COL[ci++%COL.length]});
-  draw(); sidebar();
+  draw(); sidebar(); decl();
   const hasT=target&&journeys.find(jn=>jn.clips.some(c=>c.k===target));
   dayBounds=L.latLngBounds(pts.map(o=>o.p));
   if(hasT)focusClip(target); else map.fitBounds(dayBounds,{padding:[30,30]});
@@ -149,8 +152,15 @@ function draw(){
     for(const c of jn.clips){ const nc=clips[c.k]; if(!nc)continue; nc.pos=c.pts[0].p; nc.jn=jn;
       const mk=L.circleMarker(c.pts[0].p,{radius:6,color:'#fff',weight:2,fillColor:nc.type==='Event'?'#dc2626':nc.type==='Parking'?'#d97706':jn.col,fillOpacity:1}).addTo(jn.layer);
       nc.mk=mk; mk.on('click',ev=>{L.DomEvent.stopPropagation(ev); showClip(nc,nc.pos)}) }
-    const s=L.circleMarker(jn.pts[0].p,{radius:9,color:'#16a34a',weight:3,fill:false}).addTo(jn.layer); s.bindTooltip('Start '+hm(jn.t0));
-    const e=L.circleMarker(jn.pts[jn.pts.length-1].p,{radius:9,color:'#dc2626',weight:3,fill:false}).addTo(jn.layer); e.bindTooltip('End '+hm(jn.t1));
+    const s=L.circleMarker(jn.pts[0].p,{radius:9,color:'#16a34a',weight:3,fill:false}).addTo(jn.layer); labels.push({m:s,jn,p:0}); s.bindTooltip('▶ '+hm(jn.t0),{permanent:true,direction:'top',offset:[0,-8],className:'tt s'});
+    const e=L.circleMarker(jn.pts[jn.pts.length-1].p,{radius:9,color:'#dc2626',weight:3,fill:false}).addTo(jn.layer); labels.push({m:e,jn,p:0}); e.bindTooltip('■ '+hm(jn.t1),{permanent:true,direction:'bottom',offset:[0,8],className:'tt e'});
+    // time labels along the way: candidates every minute, ranked (30 > 15 > 10 > 5 > 2 > 1 min); declutter() shows as many as fit
+    { const endp=jn.pts[jn.pts.length-1].p; let prev=jn.pts[0].p, k=0;
+      for(let m=Math.ceil(jn.t0/60);m*60<=jn.t1;m++){ const tt=m*60; while(k<jn.pts.length-1&&jn.pts[k].lt<tt)k++; const o=jn.pts[k];
+        if(Math.abs(o.lt-tt)>90||hav(o.p,prev)<40||hav(o.p,jn.pts[0].p)<250||hav(o.p,endp)<250) continue; prev=o.p;
+        const mi=m%60, lv=mi%30===0?1:mi%15===0?2:mi%10===0?3:mi%5===0?4:mi%2===0?5:6;
+        const wm=L.marker(o.p,{interactive:false,keyboard:false,icon:L.divIcon({className:'wm',iconSize:[0,0],html:'<i style="background:'+jn.col+'"></i><b>'+hm(tt)+'</b>'})}).addTo(jn.layer);
+        labels.push({m:wm,jn,p:lv,w:1}) } }
   }
 }
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -172,6 +182,7 @@ function showClip(c,ll){const jn=c.jn; if(!jn)return; selJ(jn);
   hlLine=L.layerGroup([L.polyline(pl,{color:'#fff',weight:10,opacity:.9,interactive:false}),L.polyline(pl,{color:jn.col,weight:6,interactive:false})]).addTo(map);
   document.querySelectorAll('.ci.hl').forEach(x=>x.classList.remove('hl')); if(c.ci){c.ci.classList.add('hl'); c.ci.scrollIntoView({block:'nearest'})}}
 map.on('popupclose',()=>{if(hlLine){hlLine.remove();hlLine=null}});
+map.on('zoomend',()=>{journeys.forEach(updWp);decl()}); map.on('moveend',decl);
 function popStop(jn){const d=document.createElement('div'); d.className='pop';
   const own=jn.clips.map(c=>clips[c.k]).filter(Boolean);
   d.innerHTML=`<b>Stopped ${hm(jn.t0)}–${hm(jn.t1)}</b><br>${own.length} clip${own.length===1?'':'s'} recorded here<br>`;
@@ -188,8 +199,17 @@ function sidebar(){
     const cl=document.createElement('div'); cl.className='cl'; jn.cl=cl; s.appendChild(cl)});
 }
 // back to the overview of the whole day: nothing selected, all journeys zoomed into view
+// colour labels like their route and hide any that would overlap a higher-priority one
+function declutter(){ const placed=[];
+  [...labels].filter(l=>{ if(l.w&&!showT){const e=l.m.getElement(); if(e)e.style.visibility='hidden'; return false} return true}).sort((x,y)=>(y.jn.isSel?1:0)-(x.jn.isSel?1:0)||x.p-y.p).forEach(l=>{
+    let el,box;
+    if(l.w){ el=l.m.getElement(); if(!el)return; box=el.querySelector('b'); box.style.borderColor=l.jn.col; el.style.visibility='' }
+    else { const t=l.m.getTooltip(); el=t&&t.getElement(); if(!el)return; box=el; el.style.borderColor=l.jn.col; el.style.borderWidth='2px'; el.style.visibility='' }
+    const r=box.getBoundingClientRect();
+    if(placed.some(q=>r.left<q.right+3&&r.right>q.left-3&&r.top<q.bottom+3&&r.bottom>q.top-3)) el.style.visibility='hidden'; else placed.push(r)})}
+function updWp(jn){}
 function showDay(){ if(!dayBounds)return; map.closePopup();
-  journeys.forEach(x=>{x.el&&x.el.classList.remove('sel'); x.cl&&x.cl.classList.remove('open'); if(x.line)x.line.setStyle({weight:4,opacity:.85})});
+  journeys.forEach(x=>{x.isSel=false;updWp(x);x.el&&x.el.classList.remove('sel'); x.cl&&x.cl.classList.remove('open'); if(x.line)x.line.setStyle({weight:4,opacity:.85})});
   document.querySelectorAll('.ci.hl').forEach(x=>x.classList.remove('hl'));
   map.fitBounds(dayBounds,{padding:[30,30]}); $('#side').scrollTop=0; target=null; history.replaceState(null,'','#d='+day)}
 function fillClips(jn){ if(jn.filled)return; jn.filled=true;
@@ -200,7 +220,7 @@ function fillClips(jn){ if(jn.filled)return; jn.filled=true;
     d.querySelector('img').onclick=()=>play(c,sd);
     d.querySelector('a').onclick=()=>{if(c.mk){map.setView(c.pos,Math.max(map.getZoom(),16)); showClip(c,c.pos)}};
     jn.cl.appendChild(d)}}
-function selJ(jn){journeys.forEach(x=>{x.el&&x.el.classList.toggle('sel',x===jn); if(x.cl)x.cl.classList.toggle('open',x===jn); if(x===jn)fillClips(x); if(x.line)x.line.setStyle({weight:x===jn?7:4,opacity:x===jn?1:.5}); if(x===jn&&x.line)x.line.bringToFront()}); jn.el&&jn.el.scrollIntoView({block:'nearest'})}
+function selJ(jn){journeys.forEach(x=>{x.isSel=x===jn;updWp(x);x.el&&x.el.classList.toggle('sel',x===jn); if(x.cl)x.cl.classList.toggle('open',x===jn); if(x===jn)fillClips(x); if(x.line)x.line.setStyle({weight:x===jn?7:4,opacity:x===jn?1:.5}); if(x===jn&&x.line)x.line.bringToFront()}); jn.el&&jn.el.scrollIntoView({block:'nearest'}); decl()}
 function focusClip(k){const c=clips[k]; const jn=c&&c.jn; if(!jn)return; selJ(jn);
   const cp=jn.clips.find(x=>x.k===k); map.fitBounds(L.latLngBounds(cp.pts.map(o=>o.p)).pad(1.5),{maxZoom:17});
   showClip(c,c.pos)}
@@ -212,6 +232,8 @@ function play(c,s){
 }
 $('#x').onclick=()=>$('#dlg').close(); $('#dlg').onclose=()=>{$('#vid').pause();$('#vid').removeAttribute('src')};
 function paintUnit(){$('#unit').textContent=miles?'mi → km':'km → mi'; document.querySelectorAll('.dd').forEach(e=>e.textContent=fmtD(+e.dataset.m))}
+function paintT(){$('#times').style.opacity=showT?1:.5; $('#times').textContent=showT?'🕒 Times: on':'🕒 Times: off'}
+$('#times').onclick=()=>{showT=!showT; try{localStorage.setItem('vw-times',showT?'on':'off')}catch(e){} paintT(); declutter()}; paintT();
 $('#unit').onclick=()=>{miles=!miles; try{localStorage.setItem('vw-unit',miles?'mi':'km')}catch(e){} paintUnit()}; paintUnit();
 const setTheme=t=>{document.documentElement.dataset.theme=t;try{localStorage.setItem('vw-theme',t)}catch(e){}paintTheme()};
 function paintTheme(){const t=document.documentElement.dataset.theme;$('#theme').textContent=t==='light'?'🌙 Dark':'☀ Light';$('#tc').content=t==='light'?'#f4f6fb':'#070b16'}

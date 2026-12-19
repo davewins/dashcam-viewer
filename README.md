@@ -34,6 +34,8 @@ clips and write `DATA_DIR/thumbs`) are optional. A day can be linked directly: `
 - Journeys are runs of clips where the car moved; stretches where it stood still appear as one grey "Stopped" marker.
 - Click a journey in the sidebar to list its clips with thumbnails; click anywhere on the route to see the clip recorded
   there (with earlier/later buttons); click a clip dot or thumbnail to play it.
+- Each route is labelled with its start (▶) and end (■) time, plus a time per minute along the way. Labels that would
+  overlap are hidden and fill in as you zoom; the 🕒 Times button turns the in-between times off.
 - The camera writes its GPS timestamps 8 hours behind its wall clock, so times are taken from the clip file names.
 - Layout works on phones (map on top, list below). Link to a day or clip: `map.html#d=2026-12-17&c=20261217-180057`.
 
