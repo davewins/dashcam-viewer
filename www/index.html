@@ -47,7 +47,9 @@ const j=u=>fetch(u).then(r=>r.json());
 const types=async d=>{try{return new Set((await j(`/clips/${d}/`)).filter(e=>e.type==='directory').map(e=>e.name))}catch(e){return new Set()}};
 const mb=n=>(n/1048576).toFixed(0)+' MB';
 async function load(){
-  const ds=(await j('/clips/')).filter(e=>e.type==='directory'&&/^\d{4}-\d\d-\d\d$/.test(e.name)).map(e=>e.name).sort().reverse();
+  let ds=(await j('/clips/')).filter(e=>e.type==='directory'&&/^\d{4}-\d\d-\d\d$/.test(e.name)).map(e=>e.name).sort().reverse();
+  // a day folder can hold only gps.txt (the car hasn't moved, so no clips were downloaded): don't list it
+  const has=await Promise.all(ds.map(async d=>(await types(d)).size>0)); ds=ds.filter((d,i)=>has[i]);
   $('#date').innerHTML=ds.map(d=>`<option value="${d}">${d}</option>`).join('');
   $('#date').onchange=show; const h=location.hash.slice(1); if(ds.includes(h)) $('#date').value=h;
   $('#types').innerHTML=['Normal','Parking','Event'].map(t=>`<button class="on" data-t="${t}">${t}</button>`).join('');
