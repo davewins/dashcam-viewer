@@ -45,7 +45,7 @@ select,button,a.btn{padding:4px 8px;font-size:14px}
 #wrap{flex-direction:column-reverse}
 #map{flex:none;width:100%;height:36vh;height:36dvh;min-height:200px}
 #side{width:100%;flex:1;min-height:0;border-right:0;border-top:1px solid var(--bd)}}
-.tt{background:rgba(255,255,255,.92);color:#111;border:1px solid #888;border-radius:4px;padding:1px 4px;font:600 11px system-ui;box-shadow:none}.tt:before{display:none}.tt.s{border-color:#16a34a;color:#166534}.tt.e{border-color:#dc2626;color:#991b1b}.tt.w{font-weight:500;opacity:.9}.wm i{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;border:2px solid #fff;box-sizing:border-box}.wm b{position:absolute;left:8px;top:-9px;background:rgba(255,255,255,.92);color:#111;border:2px solid #888;border-radius:4px;padding:0 4px;font:500 11px/14px system-ui;white-space:nowrap}
+.tt{background:rgba(255,255,255,.92);color:#111;border:1px solid #888;border-radius:4px;padding:1px 4px;font:600 11px system-ui;box-shadow:none}.tt:before{display:none}.tt.s{border-color:#16a34a;color:#166534}.tt.e{border-color:#dc2626;color:#991b1b}.fl{font-weight:600}.fl.ev{color:#f87171}.fl.pa{color:#fbbf24}.j.hasEv{box-shadow:inset 4px 0 #dc2626}.j.hasPa{box-shadow:inset 4px 0 #d97706}.tt.w{font-weight:500;opacity:.9}.wm i{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;border:2px solid #fff;box-sizing:border-box}.wm b{position:absolute;left:8px;top:-9px;background:rgba(255,255,255,.92);color:#111;border:2px solid #888;border-radius:4px;padding:0 4px;font:500 11px/14px system-ui;white-space:nowrap}
 </style></head><body>
 <header><a class="brand" href="/"><img class="lg-d" src="/brand/logo-dark.svg" alt="vewins"><img class="lg-l" src="/brand/logo-light.svg" alt=""><span>Dashcam map</span></a>
 <select id="date"></select><a class="btn" id="back" href="/">▦ Clips</a><button id="whole" type="button" title="Back to the whole day">⤢ Whole day</button><small id="info"></small><button id="times" type="button" title="Show or hide waypoint times on the routes">🕒 Times</button><button id="unit" type="button" title="Switch miles / kilometres"></button><button id="theme" type="button" title="Switch light / dark"></button></header>
@@ -137,6 +137,14 @@ async function load(d){
     jn.pts=jn.clips.flatMap(c=>c.pts); jn.t0=jn.pts[0].lt; jn.t1=jn.pts[jn.pts.length-1].lt;
     jn.dist=0; for(let i=1;i<jn.pts.length;i++){const s=hav(jn.pts[i-1].p,jn.pts[i].p); if(s<500)jn.dist+=s}
   }
+  // parking/event clips are not in the GPS log: attach each to the journey or stop that covers its time (or the nearest one within 30 min)
+  const inGps=new Set(list.map(c=>c.k));
+  for(const nc of Object.values(clips)){ if(nc.type==='Normal'||inGps.has(nc.key))continue;
+    const m=/(\d{4})(\d\d)(\d\d)/.exec(nc.key), tm=nc.time, ne=Date.UTC(+m[1],+m[2]-1,+m[3],+tm.slice(0,2),+tm.slice(2,4),+tm.slice(4,6))/1000;
+    let best=null,bd=1801; for(const jn of journeys){ const d=ne<jn.t0-120?jn.t0-ne:ne>jn.t1+120?ne-jn.t1:0; if(d<bd){bd=d;best=jn} }
+    if(!best)continue;
+    let o=best.pts[0]; for(const q of best.pts) if(Math.abs(q.lt-ne)<Math.abs(o.lt-ne)) o=q;
+    nc.real=ne; best.clips.push({k:nc.key,pts:[{...o,lt:ne}],orphan:true}); best.clips.sort((a,b)=>a.pts[0].lt-b.pts[0].lt) }
   // hide journeys and stops that have no clip on the NAS yet (GPS arrives before the clips are downloaded)
   journeys=journeys.filter(jn=>jn.clips.some(c=>clips[c.k]));
   if(!journeys.length){$('#side').innerHTML='<div id="msg">GPS data is in for this day, but none of its clips have been downloaded yet.</div>'; $('#info').textContent=''; return}
@@ -205,8 +213,11 @@ function sidebar(){
   const s=$('#side'); s.innerHTML='';
   journeys.forEach((jn,i)=>{const e=document.createElement('div'); e.className='j'+(jn.stop?' park':''); jn.el=e;
     const n=jn.clips.filter(c=>clips[c.k]).length;
-    e.innerHTML=jn.stop?`<i></i><div><b>Stopped ${hm(jn.t0)}–${hm(jn.t1)}</b><span>${n} clips</span></div>`
-      :`<i style="background:${jn.col}"></i><div><b>${hm(jn.t0)} → ${hm(jn.t1)}</b><span><span class="dd" data-m="${jn.dist}">${fmtD(jn.dist)}</span> · ${Math.max(1,Math.round((jn.t1-jn.t0)/60))} min · ${n} clips</span></div>`;
+    const ev=jn.clips.filter(c=>clips[c.k]&&clips[c.k].type==='Event').length, pa=jn.clips.filter(c=>clips[c.k]&&clips[c.k].type==='Parking').length;
+    const flag=(ev?` · <span class="fl ev">⚠ ${ev} event${ev>1?'s':''}</span>`:'')+(pa?` · <span class="fl pa">● ${pa} parking</span>`:'');
+    if(ev)e.classList.add('hasEv'); else if(pa)e.classList.add('hasPa');
+    e.innerHTML=jn.stop?`<i></i><div><b>Stopped ${hm(jn.t0)}–${hm(jn.t1)}</b><span>${n} clips${flag}</span></div>`
+      :`<i style="background:${jn.col}"></i><div><b>${hm(jn.t0)} → ${hm(jn.t1)}</b><span><span class="dd" data-m="${jn.dist}">${fmtD(jn.dist)}</span> · ${Math.max(1,Math.round((jn.t1-jn.t0)/60))} min · ${n} clips${flag}</span></div>`;
     e.onclick=()=>{ if(e.classList.contains('sel')){showDay();return} selJ(jn); map.fitBounds(L.latLngBounds(jn.pts.map(o=>o.p)),{padding:[40,40]})}; s.appendChild(e);
     const cl=document.createElement('div'); cl.className='cl'; jn.cl=cl; s.appendChild(cl)});
 }
