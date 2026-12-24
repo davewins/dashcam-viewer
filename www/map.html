@@ -160,7 +160,10 @@ function draw(){
   for(const jn of journeys){
     jn.layer=L.layerGroup().addTo(layer);
     if(jn.stop){ const m=jn.pts[0].p;
-      const mk=L.circleMarker(m,{radius:7,color:'#666',weight:2,fillColor:'#aaa',fillOpacity:.8}).addTo(jn.layer);
+      // a stop holding Event/Parking clips is drawn red/amber so it stands out (and those clips can be located from the list)
+      const fl=jn.clips.map(c=>clips[c.k]).filter(x=>x&&x.type!=='Normal'), ev=fl.some(x=>x.type==='Event');
+      const mk=L.circleMarker(m,fl.length?{radius:9,color:'#fff',weight:2,fillColor:ev?'#dc2626':'#d97706',fillOpacity:1}:{radius:7,color:'#666',weight:2,fillColor:'#aaa',fillOpacity:.8}).addTo(jn.layer);
+      for(const c of jn.clips){const nc=clips[c.k]; if(nc&&nc.type!=='Normal'){nc.pos=c.pts[0].p; nc.jn=jn; nc.mk=mk}}
       mk.bindPopup(()=>popStop(jn)); continue }
     // thin the line: skip fixes closer than 8 m
     const line=[]; let last=null; for(const o of jn.pts){ if(!last||hav(last,o.p)>8){line.push(o.p);last=o.p} }
