@@ -74,13 +74,25 @@ let dayBounds=null, layer=L.layerGroup().addTo(map), clips={}, day, journeys=[],
 const q=()=>Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
 const setHash=o=>{location.hash=new URLSearchParams(o).toString()};
 
+// same hint as the Clips view: flag days that hold Event (⚠) or Parking (●) clips
+async function markDates(ds){
+  const cnt=async(d,t,have)=>{if(!have.has(t))return 0;try{return new Set((await (await j(`/clips/${d}/${t}/`)).json()).map(f=>(R.exec(f.name)||[])[4]).filter(Boolean)).size}catch(e){return 0}};
+  await Promise.all(ds.map(async d=>{
+    let have; try{have=new Set((await (await j(`/clips/${d}/`)).json()).filter(e=>e.type==='directory').map(e=>e.name))}catch(e){return}
+    const [ev,pa]=await Promise.all([cnt(d,'Event',have),cnt(d,'Parking',have)]);
+    if(!ev&&!pa) return;
+    const o=[...$('#date').options].find(x=>x.value===d); if(!o) return;
+    o.textContent=`${ev?'⚠ ':'● '}${d}  ·  `+[ev?`${ev} event${ev>1?'s':''}`:'',pa?`${pa} parking`:''].filter(Boolean).join(', ');
+  }));
+}
 async function init(){
   const ds=(await (await j('/clips/')).json()).filter(e=>e.type==='directory'&&/^\d{4}-\d\d-\d\d$/.test(e.name)).map(e=>e.name).sort().reverse();
   // only days that have a gps.txt are worth listing
   // only days that have both GPS data and at least one clip folder
   const hasClips=async d=>{try{return (await (await j(`/clips/${d}/`)).json()).some(e=>e.type==='directory')}catch(e){return false}};
   const ok=(await Promise.all(ds.map(async d=>(await fetch(`/clips/${d}/gps.txt`,{method:'HEAD'}).then(r=>r.ok).catch(()=>false))&&await hasClips(d)))).map((v,i)=>v&&ds[i]).filter(Boolean);
-  $('#date').innerHTML=ok.map(d=>`<option>${d}</option>`).join('');
+  $('#date').innerHTML=ok.map(d=>`<option value="${d}">${d}</option>`).join('');
+  markDates(ok);
   $('#date').onchange=()=>setHash({d:$('#date').value});
   $('#whole').onclick=()=>showDay();
   addEventListener('hashchange',route);
